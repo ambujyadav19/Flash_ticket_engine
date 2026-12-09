@@ -1,0 +1,20 @@
+{
+  "name": "flash-booking-engine",
+  "version": "1.0.0",
+  "description": "Concurrency-safe real-time event booking backend with MongoDB ACID transactions, Redis caching & sliding-window rate limiting, SSE, and BullMQ.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node scripts/seed.js",
+    "explain:bench": "node scripts/benchmark-explain.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "ioredis": "^5.5.0",
+    "mongoose": "^8.9.5",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {}
+}
