@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const eventRoutes = require('./routes/event.routes');
+const bookingRoutes = require('./routes/booking.routes');
 const { notFoundHandler, errorHandler } = require('./middlewares/errorHandler');
 
 const app = express();
@@ -16,6 +17,7 @@ app.get('/health', (_req, res) => {
 });
 
 app.use('/api/events', eventRoutes);
+app.use('/api/bookings', bookingRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

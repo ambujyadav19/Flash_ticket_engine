@@ -7,7 +7,8 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "seed": "node scripts/seed.js",
-    "explain:bench": "node scripts/benchmark-explain.js"
+    "explain:bench": "node scripts/benchmark-explain.js",
+    "test": "jest --runInBand"
   },
   "dependencies": {
     "dotenv": "^16.4.7",
@@ -16,5 +17,9 @@
     "mongoose": "^8.9.5",
     "zod": "^3.24.2"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "nodemon": "^3.1.14",
+    "supertest": "^7.3.2"
+  }
 }
