@@ -2,6 +2,10 @@ const mongoose = require('mongoose');
 const { Event } = require('../models/Event');
 const { Booking } = require('../models/Booking');
 const AppError = require('../utils/AppError');
+const { redisClient, EVENT_UPDATES_CHANNEL, isRedisReady } = require('../config/redis');
+const { invalidateEventCache } = require('./event.service');
+
+
 
 async function createBooking({ userId, eventId, seats, idempotencyKey }) {
     const session = await mongoose.startSession();
@@ -48,9 +52,36 @@ async function createBooking({ userId, eventId, seats, idempotencyKey }) {
         await session.endSession();
     }
 
+    await Promise.all([
+        invalidateEventCache(eventId),
+        publishSeatUpdate(eventId, result.remainingSeats),
+    ]);
+
     return result;
 }
 
+async function publishSeatUpdate(eventId, availableSeats) {
+    if (!isRedisReady()) return;
+    try {
+        await redisClient.publish(
+            EVENT_UPDATES_CHANNEL,
+            JSON.stringify({
+                eventId: String(eventId),
+                availableSeats,
+                timestamp: new Date().toISOString(),
+            })
+        );
+    } catch (err) {
+        if (process.env.NODE_ENV !== 'test') {
+            console.error('[PubSub] Failed to publish seat update:', err.message);
+        }
+    }
+}
+
+
+
+
 module.exports = {
     createBooking,
+    publishSeatUpdate,
 };

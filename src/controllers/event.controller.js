@@ -1,4 +1,5 @@
 const eventService = require('../services/event.service');
+const sseService = require('../services/sse.service');
 
 async function createEvent(req, res, next) {
   try {
@@ -26,7 +27,8 @@ async function listEvents(req, res, next) {
 
 async function getEventById(req, res, next) {
   try {
-    const event = await eventService.getEventById(req.params.id);
+    const { event, cacheHit } = await eventService.getEventById(req.params.id);
+    res.set('X-Cache', cacheHit ? 'HIT' : 'MISS');
     res.status(200).json({
       status: 'success',
       data: event,
@@ -36,8 +38,18 @@ async function getEventById(req, res, next) {
   }
 }
 
+async function streamEventSeats(req, res, next) {
+  try {
+    const { event } = await eventService.getEventById(req.params.id);
+    await sseService.subscribeClient(req, res, event);
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   createEvent,
   listEvents,
   getEventById,
+  streamEventSeats,
 };
