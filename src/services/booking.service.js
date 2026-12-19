@@ -152,8 +152,17 @@ async function cancelBooking(bookingId) {
     return result;
 }
 
+async function listUserBookings(userId) {
+    return Booking.find({ userId })
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .populate('eventId', 'title category eventDate price')
+        .lean();
+}
+
 module.exports = {
     createBooking,
     cancelBooking,
+    listUserBookings,
     publishSeatUpdate,
 };

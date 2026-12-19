@@ -9,6 +9,7 @@ RUN npm ci --omit=dev
 # Copy application source
 COPY src ./src
 COPY scripts ./scripts
+COPY public ./public
 
 ENV NODE_ENV=production
 ENV PORT=5000

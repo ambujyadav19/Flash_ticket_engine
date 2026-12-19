@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlashSeat — Real-Time Concurrency-Safe Booking Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">FS</div>
+      <div>
+        <h1>FlashSeat</h1>
+        <p>Concurrency-Safe Real-Time Booking Engine</p>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="health-pill" id="healthPill" title="Live /health status">
+        <span class="dot" id="mongoDot"></span><span>Mongo</span>
+        <span class="sep">·</span>
+        <span class="dot" id="redisDot"></span><span>Redis</span>
+      </div>
+
+      <label class="user-switcher">
+        <span>Active User</span>
+        <input type="text" id="activeUserId" value="user-101" placeholder="user-101" />
+      </label>
+
+      <button class="btn btn-primary" id="openCreateModalBtn">+ New Event</button>
+      <a class="btn btn-ghost" href="/api-docs" target="_blank" rel="noreferrer">API Docs ↗</a>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- LEFT: Events Explorer + Selected Event Live Stage -->
+    <section class="left-col">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Events Catalog</h2>
+            <span class="muted">Indexed by <code>{ category: 1, eventDate: 1 }</code></span>
+          </div>
+          <div class="catalog-actions">
+            <select id="sortSelect" aria-label="Sort events">
+              <option value="eventDate">Date: Soonest</option>
+              <option value="-eventDate">Date: Latest</option>
+              <option value="price">Price: Low to High</option>
+              <option value="-price">Price: High to Low</option>
+            </select>
+            <button class="btn btn-ghost btn-sm" id="refreshEventsBtn">Refresh</button>
+          </div>
+        </div>
+
+        <div class="category-pills" id="categoryPills">
+          <button class="pill active" data-category="">All</button>
+          <button class="pill" data-category="concert">Concert</button>
+          <button class="pill" data-category="sports">Sports</button>
+          <button class="pill" data-category="theater">Theater</button>
+          <button class="pill" data-category="conference">Conference</button>
+          <button class="pill" data-category="comedy">Comedy</button>
+          <button class="pill" data-category="festival">Festival</button>
+        </div>
+
+        <div class="events-grid" id="eventsGrid">
+          <div class="empty-state">Loading events...</div>
+        </div>
+
+        <div class="pagination-bar">
+          <button class="btn btn-ghost btn-sm" id="prevPageBtn" disabled>← Prev</button>
+          <span class="muted" id="pageInfo">Page 1</span>
+          <button class="btn btn-ghost btn-sm" id="nextPageBtn" disabled>Next →</button>
+        </div>
+      </div>
+
+      <!-- Selected Event Live SSE + Booking Stage -->
+      <div class="card stage-card" id="stageCard">
+        <div class="empty-state" id="stageEmpty">
+          Select an event above (or create a 5-seat Flash Sale event) to stream live seats via SSE and book.
+        </div>
+
+        <div id="stageContent" class="hidden">
+          <div class="stage-top">
+            <div>
+              <div class="badge-row">
+                <span class="badge badge-category" id="stageCategory">concert</span>
+                <span class="badge badge-cache" id="stageCacheBadge">X-Cache: —</span>
+                <span class="badge badge-sse" id="stageSseBadge">
+                  <span class="pulse-dot"></span> SSE Connecting...
+                </span>
+              </div>
+              <h2 id="stageTitle">Event Title</h2>
+              <p class="mono muted" id="stageMeta"></p>
+            </div>
+
+            <div class="seats-counter-box" id="seatsCounterBox">
+              <span class="counter-label">LIVE AVAILABLE SEATS</span>
+              <div class="counter-value" id="stageSeats">—</div>
+              <span class="counter-sub" id="stageTotalSeats">of — total</span>
+            </div>
+          </div>
+
+          <form class="booking-form" id="bookingForm">
+            <div class="form-row">
+              <label class="field">
+                <span>Seats to Book</span>
+                <input type="number" id="bookSeatsInput" min="1" value="1" required />
+              </label>
+
+              <label class="field field-grow">
+                <span class="field-label-row">
+                  <span>Idempotency-Key Header</span>
+                  <label class="inline-check">
+                    <input type="checkbox" id="reuseKeyCheck" />
+                    Keep same key on next click (test replay / 422)
+                  </label>
+                </span>
+                <div class="input-with-btn">
+                  <input type="text" id="idempotencyKeyInput" class="mono" required />
+                  <button type="button" class="btn btn-ghost btn-sm" id="regenKeyBtn">New Key</button>
+                </div>
+              </label>
+            </div>
+
+            <div class="booking-submit-row">
+              <div class="price-preview" id="pricePreview">Total: $0</div>
+              <button type="submit" class="btn btn-primary" id="bookSubmitBtn">
+                Confirm Booking (ACID Tx)
+              </button>
+            </div>
+          </form>
+
+          <div class="feedback-banner hidden" id="bookingFeedback"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: My Bookings + Concurrency Lab + Telemetry -->
+    <aside class="right-col">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>My Bookings</h2>
+            <span class="muted">Live DB list for <strong id="bookingsUserLabel">user-101</strong></span>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="refreshBookingsBtn">Sync</button>
+        </div>
+        <div class="bookings-list" id="bookingsList">
+          <div class="empty-state">No bookings yet for this user.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Concurrency & Rate-Limit Lab</h2>
+            <span class="muted">Run live demos against the selected event</span>
+          </div>
+        </div>
+
+        <div class="lab-buttons">
+          <button class="btn btn-lab" id="raceTestBtn" disabled>
+            <span>⚡ Fire 20 Parallel Bookings</span>
+            <small>Tests ACID tx + WriteConflict retries (0 oversold)</small>
+          </button>
+
+          <button class="btn btn-lab" id="rateLimitTestBtn" disabled>
+            <span>🛡️ Burst 11 Requests (Rate Limit)</span>
+            <small>Tests Redis ZSET sliding window (11th → 429)</small>
+          </button>
+
+          <button class="btn btn-lab" id="idempotencyTestBtn" disabled>
+            <span>🔁 Fire Duplicate Idempotent Retry</span>
+            <small>Sends same key twice → 1 booking created</small>
+          </button>
+        </div>
+
+        <div class="lab-summary hidden" id="labSummary"></div>
+      </div>
+
+      <div class="card telemetry-card">
+        <div class="card-header">
+          <h2>Live Telemetry & SSE Log</h2>
+          <button class="btn btn-ghost btn-sm" id="clearLogBtn">Clear</button>
+        </div>
+        <div class="telemetry-log mono" id="telemetryLog"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Create Event Modal -->
+  <div class="modal-backdrop hidden" id="createModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Create Event</h3>
+        <button class="btn btn-ghost btn-sm" id="closeModalBtn">✕</button>
+      </div>
+      <form id="createEventForm" class="modal-form">
+        <label class="field">
+          <span>Title</span>
+          <input type="text" id="evtTitle" value="Flash Sale VIP Concert" required minlength="2" />
+        </label>
+        <div class="form-row">
+          <label class="field">
+            <span>Category</span>
+            <select id="evtCategory">
+              <option value="concert">concert</option>
+              <option value="sports">sports</option>
+              <option value="theater">theater</option>
+              <option value="conference">conference</option>
+              <option value="comedy">comedy</option>
+              <option value="festival">festival</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Event Date</span>
+            <input type="datetime-local" id="evtDate" required />
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="field">
+            <span>Total Seats</span>
+            <input type="number" id="evtSeats" min="1" value="5" required />
+          </label>
+          <label class="field">
+            <span>Price ($)</span>
+            <input type="number" id="evtPrice" min="0" step="0.01" value="99" required />
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="cancelModalBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Event</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

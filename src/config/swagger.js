@@ -228,6 +228,22 @@ const swaggerSpec = {
       },
     },
     '/api/bookings': {
+      get: {
+        tags: ['Bookings'],
+        summary: 'List recent bookings for a user (indexed by { userId: 1, createdAt: -1 })',
+        parameters: [
+          {
+            name: 'userId',
+            in: 'query',
+            required: true,
+            schema: { type: 'string', example: 'user-123' },
+          },
+        ],
+        responses: {
+          200: { description: 'User booking history' },
+          400: { description: 'Missing or invalid userId' },
+        },
+      },
       post: {
         tags: ['Bookings'],
         summary: 'Create a concurrency-safe booking (ACID transaction + Idempotency + Rate Limit)',

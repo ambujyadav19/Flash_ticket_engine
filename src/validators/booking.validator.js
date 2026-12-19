@@ -16,7 +16,14 @@ const cancelBookingSchema = {
     }),
 };
 
+const listBookingsSchema = {
+    query: z.object({
+        userId: z.string().trim().min(1, 'userId query parameter is required'),
+    }),
+};
+
 module.exports = {
     createBookingSchema,
     cancelBookingSchema,
+    listBookingsSchema,
 };
