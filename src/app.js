@@ -1,7 +1,9 @@
 const express = require('express');
 const mongoose = require('mongoose');
+const swaggerUi = require('swagger-ui-express');
+const swaggerSpec = require('./config/swagger');
+const { redisClient, isRedisReady } = require('./config/redis');
 const eventRoutes = require('./routes/event.routes');
-const { redisClient, isRedisReady } = require('./config/redis')
 const bookingRoutes = require('./routes/booking.routes');
 const { notFoundHandler, errorHandler } = require('./middlewares/errorHandler');
 
@@ -38,6 +40,9 @@ app.get('/health', async (_req, res) => {
     redis: redisReady ? 'connected' : 'disconnected',
   });
 });
+
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+app.get('/api-docs.json', (_req, res) => res.json(swaggerSpec));
 
 app.use('/api/events', eventRoutes);
 app.use('/api/bookings', bookingRoutes);
