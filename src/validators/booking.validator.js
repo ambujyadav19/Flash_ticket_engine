@@ -10,6 +10,13 @@ const createBookingSchema = {
     }),
 };
 
+const cancelBookingSchema = {
+    params: z.object({
+        id: z.string().regex(objectIdRegex, 'Invalid booking ID format'),
+    }),
+};
+
 module.exports = {
     createBookingSchema,
+    cancelBookingSchema,
 };

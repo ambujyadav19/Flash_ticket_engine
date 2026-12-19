@@ -23,6 +23,30 @@ function createRedisClient(url = process.env.REDIS_URL || DEFAULT_REDIS_URL) {
 
 const redisClient = createRedisClient();
 const subClient = createRedisClient();
+const disconnectHooks = new Set();
+
+function getBullMQConnection(url = process.env.REDIS_URL || DEFAULT_REDIS_URL) {
+  const parsed = new URL(url);
+  const options = {
+    host: parsed.hostname || 'localhost',
+    port: parsed.port ? Number(parsed.port) : 6379,
+    maxRetriesPerRequest: null,
+  };
+  if (parsed.username) options.username = decodeURIComponent(parsed.username);
+  if (parsed.password) options.password = decodeURIComponent(parsed.password);
+  if (parsed.pathname && parsed.pathname.length > 1) {
+    const dbIndex = Number(parsed.pathname.slice(1));
+    if (!Number.isNaN(dbIndex)) options.db = dbIndex;
+  }
+  if (parsed.protocol === 'rediss:') {
+    options.tls = {};
+  }
+  return options;
+}
+
+function onRedisDisconnect(hook) {
+  disconnectHooks.add(hook);
+}
 
 async function connectIfIdle(client) {
   if (client.status === 'wait') {
@@ -38,6 +62,10 @@ async function disconnectClient(client) {
   if (client.status === 'wait' || client.status === 'end') {
     return;
   }
+  if (client.status !== 'ready') {
+    client.disconnect();
+    return;
+  }
   try {
     await client.quit();
   } catch {
@@ -46,6 +74,13 @@ async function disconnectClient(client) {
 }
 
 async function disconnectRedis() {
+  for (const hook of disconnectHooks) {
+    try {
+      await hook();
+    } catch {
+      // Ignore cleanup errors during shutdown
+    }
+  }
   await Promise.all([disconnectClient(redisClient), disconnectClient(subClient)]);
 }
 
@@ -58,6 +93,8 @@ module.exports = {
   subClient,
   EVENT_UPDATES_CHANNEL,
   createRedisClient,
+  getBullMQConnection,
+  onRedisDisconnect,
   connectRedis,
   disconnectRedis,
   isRedisReady,

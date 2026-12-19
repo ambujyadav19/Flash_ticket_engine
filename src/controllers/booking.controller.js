@@ -19,6 +19,19 @@ async function createBooking(req, res, next) {
     }
 }
 
+async function cancelBooking(req, res, next) {
+    try {
+        const result = await bookingService.cancelBooking(req.params.id);
+        res.status(200).json({
+            status: 'success',
+            data: result,
+        });
+    } catch (err) {
+        next(err);
+    }
+}
+
 module.exports = {
     createBooking,
+    cancelBooking,
 };
